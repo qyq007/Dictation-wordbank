@@ -1,0 +1,112 @@
+name: 重建词库索引并发布
+
+# main 上 wordbanks/ 有变化时：
+#   1. 重建根目录 index.json（相对地址，给镜像站用）并提交；
+#   2. 再生成一份带 base 的索引，上传到滚动 Release「wordbanks」，给插件的慢速源用；
+#   3. 另外打一个 mirror.zip（index.html + index.json + wordbanks/），
+#      给「只能手动上传」的虚拟主机用：下载 → 解压 → 整个目录传上去就完事。
+#
+# 两个官方源的区别只是取数据的路径，内容完全一样：
+#   快速访问 → 虚拟主机镜像站（手动上传 mirror.zip，读根目录 index.json）
+#   慢速访问 → https://github.com/<owner>/<repo>/releases/download/wordbanks/index.json
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wordbanks/**"
+      - "tools/build-wordbank-index.mjs"
+      - "index.html"
+      - ".github/workflows/wordbank-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wordbank-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 重建镜像用索引
+        run: node tools/build-wordbank-index.mjs
+
+      - name: 提交 index.json
+        id: commit
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- index.json)" ]; then
+            echo "index.json 没有变化，跳过提交。"
+            echo "committed=false" >> "${GITHUB_OUTPUT:-/dev/null}"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.json
+          git commit -m "chore: 重建词库索引 [skip ci]"
+
+          if git push; then
+            echo "committed=true" >> "${GITHUB_OUTPUT:-/dev/null}"
+          else
+            git reset --hard HEAD~1
+            echo "::warning::index.json 提交被拒绝（可能是分支保护），本次不提交；Release 索引改用 main 的地址。"
+            echo "committed=false" >> "${GITHUB_OUTPUT:-/dev/null}"
+          fi
+
+      - name: 生成 Release 版索引
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          node tools/build-wordbank-index.mjs \
+            --out build/index.json \
+            --base "https://raw.githubusercontent.com/${{ github.repository }}/$sha/"
+
+      - name: 打手动上传用的镜像包
+        run: |
+          set -euo pipefail
+          node tools/build-wordbank-index.mjs --mirror dist/mirror
+          cd dist/mirror
+          zip -qr ../dictation-wordbank-mirror.zip .
+          echo "镜像包内容："
+          unzip -l ../dictation-wordbank-mirror.zip
+
+      - name: 发布到滚动 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # 用当前 HEAD：上面可能刚提交过 index.json，说明里的提交号要对得上
+          sha=$(git rev-parse HEAD)
+          count=$(node -e "const i=require('./build/index.json');console.log(i.books.length)")
+          notes=$(printf '官方词库索引，自动生成，请勿手动编辑。\n\n- 提交：%s\n- 内容：%s 个词库，源文件在 `wordbanks/`\n- 插件用法：选「官方源 · 慢速访问」\n\n`dictation-wordbank-mirror.zip` 是给虚拟主机用的镜像包：下载解压后把里面的 `index.html`、`index.json`、`wordbanks/` 整个传到站点根目录，插件的「官方源 · 快速访问」就能读到。\n' "$sha" "$count")
+
+          if gh release view wordbanks >/dev/null 2>&1; then
+            gh release edit wordbanks --notes "$notes"
+          else
+            # --latest=false：不要抢别的 Release 的 latest 标记
+            gh release create wordbanks \
+              --title "词库索引（自动生成）" \
+              --notes "$notes" \
+              --latest=false
+          fi
+
+          gh release upload wordbanks build/index.json --clobber
+          gh release upload wordbanks dist/dictation-wordbank-mirror.zip --clobber
+          echo "已上传：https://github.com/$REPO/releases/download/wordbanks/index.json"
+          echo "已上传：https://github.com/$REPO/releases/download/wordbanks/dictation-wordbank-mirror.zip"

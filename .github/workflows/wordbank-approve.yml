@@ -1,0 +1,120 @@
+name: 词库 PR 自动审批
+
+# 两段式审批的第二段：由「词库 PR 检查」跑完后触发，因此可以拿写权限，
+# 而 PR 事件本身（第一段）保持只读。
+#
+# 自动批准的条件（全部满足）：
+#   1. 检查工作流结论是 success；
+#   2. PR 改动的文件全部在 wordbanks/ 下；
+#   3. PR 的最新提交仍是这次检查的那个提交（期间有新提交就放弃，等下一轮）。
+#
+# 仓库变量（Settings → Secrets and variables → Actions → Variables）：
+#   WORD_BANK_AUTO_APPROVE  默认 true，设为 false 只检查不批准
+#   WORD_BANK_AUTO_MERGE    默认 true，设为 false 只批准不合并
+#
+# 前提：Settings → Actions → General → Workflow permissions 勾选
+#       "Allow GitHub Actions to create and approve pull requests"。
+
+on:
+  workflow_run:
+    workflows: ["词库 PR 检查"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  approve:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 自动批准 / 合并
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          AUTO_APPROVE: ${{ vars.WORD_BANK_AUTO_APPROVE || 'true' }}
+          AUTO_MERGE: ${{ vars.WORD_BANK_AUTO_MERGE || 'true' }}
+        run: |
+          set -euo pipefail
+
+          # ── 找到这次检查对应的 PR ──────────────────────────────
+          pr=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -z "$pr" ]; then
+            echo "找不到与 $HEAD_SHA 关联的 PR（可能已经合并或关闭），跳过。"
+            exit 0
+          fi
+          echo "PR #$pr，检查结论：$CONCLUSION"
+
+          ensure_label() {
+            gh label create "需人工审核" --color FBCA04 \
+              --description "自动审批跳过的 PR" --force >/dev/null 2>&1 || true
+          }
+
+          comment() {
+            gh pr comment "$pr" --body "$1" >/dev/null 2>&1 || true
+          }
+
+          needs_human() {
+            ensure_label
+            gh pr edit "$pr" --add-label "需人工审核" >/dev/null 2>&1 || true
+            comment "$1"
+            echo "转人工审核：$1"
+            exit 0
+          }
+
+          # ── 条件 1：检查通过 ──────────────────────────────────
+          if [ "$CONCLUSION" != "success" ]; then
+            needs_human "词库检查没通过，先按检查结果里的提示改好再提交。"
+          fi
+
+          # ── 条件 2：只改动了 wordbanks/ ───────────────────────
+          files=$(gh api "repos/$REPO/pulls/$pr/files?per_page=100" --paginate --jq '.[].filename')
+          if [ -z "$files" ]; then
+            needs_human "这个 PR 没有文件改动。"
+          fi
+
+          outside=$(echo "$files" | grep -v '^wordbanks/' || true)
+          if [ -n "$outside" ]; then
+            body=$(printf '这个 PR 还改动了词库以外的文件，需要人工审核：\n\n%s\n\n只改 `wordbanks/` 下文件的 PR 才会自动合并。' \
+              "$(echo "$outside" | sed 's/^/- /')")
+            needs_human "$body"
+          fi
+
+          # ── 条件 3：提交没变 ──────────────────────────────────
+          current=$(gh api "repos/$REPO/pulls/$pr" --jq '.head.sha')
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "PR 有了新提交（$current），本次审批作废，等新一轮检查。"
+            exit 0
+          fi
+
+          # ── 批准 / 合并 ───────────────────────────────────────
+          if [ "${AUTO_APPROVE:-true}" != "true" ]; then
+            echo "WORD_BANK_AUTO_APPROVE=false，只检查不批准。"
+            exit 0
+          fi
+
+          if gh pr review "$pr" --approve \
+               --body "词库检查通过，且只改动了 wordbanks/ 下的文件，自动批准。" >/dev/null 2>&1; then
+            echo "已批准 PR #$pr。"
+          else
+            # 分支保护要求本人批准、或机器人不能批准自己发起的 PR 时会走到这里
+            comment "词库检查通过，但机器人无法批准这个 PR（可能需要维护者手动批准一次）。"
+            echo "无法自动批准，已留言提示。"
+            exit 0
+          fi
+
+          if [ "${AUTO_MERGE:-true}" != "true" ]; then
+            echo "WORD_BANK_AUTO_MERGE=false，只批准不合并。"
+            exit 0
+          fi
+
+          if gh pr merge "$pr" --squash --body "" >/dev/null 2>&1; then
+            echo "已合并 PR #$pr，索引会在 main 上自动重建。"
+          else
+            comment "已批准，但自动合并失败（可能有冲突或分支保护限制），请维护者手动合并。"
+            echo "自动合并失败，已留言提示。"
+          fi

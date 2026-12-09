@@ -332,7 +332,8 @@ function writeMirror(options, files) {
     '  ├─ index.json\n' +
     '  └─ ' + BOOKS_DIR + '/（' + files.length + ' 个词库，' + kb + ' KB）'
   );
-  console.log('把上面整个目录的内容传到虚拟主机根目录，访问 <域名>/index.json 就是快速源。');
+  console.log('把 ' + target + ' 整个文件夹拖到虚拟主机的站点根目录（htdocs）下，');
+  console.log('插件读 <站点>/' + path.basename(target) + '/index.json 就是快速源；别传到根目录本身，会盖掉首页。');
 }
 
 // ── 主流程 ──────────────────────────────────────────────────

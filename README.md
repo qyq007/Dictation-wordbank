@@ -48,17 +48,19 @@ node tools/build-wordbank-index.mjs --check
 
 ```bash
 # 1. 校验 + 生成 index.json + 整理出可直接上传的目录
-node tools/build-wordbank-index.mjs --mirror dist/mirror
+node tools/build-wordbank-index.mjs --mirror dist/wordbank
 
 # 2. 传到虚拟主机（只能手动上传，所以脚本把要传的东西都挑好了）
-#    dist/mirror/index.html
-#    dist/mirror/index.json
-#    dist/mirror/wordbanks/**
-#    —— 整个目录的内容拖到站点根目录即可，访问 <域名>/index.json
+#    dist/wordbank/index.html
+#    dist/wordbank/index.json
+#    dist/wordbank/wordbanks/**
+#    —— 把整个 wordbank 文件夹拖到站点根目录（htdocs）下，
+#       插件读 <站点>/wordbank/index.json
+#    别传到根目录本身：根目录的 index.html 是博客首页
 ```
 
 不想跑 Node 也可以：去 Release `wordbanks` 下载 `dictation-wordbank-mirror.zip`
-（每次 push 自动打好），解压后上传，内容完全一样。
+（每次 push 自动打好，里面就是一个 `wordbank/` 文件夹），解压后整个拖上去，内容完全一样。
 
 推送 `wordbanks/` 到 main 后，Actions 会自动做三件事：
 

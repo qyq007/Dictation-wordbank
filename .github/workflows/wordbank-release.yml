@@ -3,11 +3,11 @@ name: 重建词库索引并发布
 # main 上 wordbanks/ 有变化时：
 #   1. 重建根目录 index.json（相对地址，给镜像站用）并提交；
 #   2. 再生成一份带 base 的索引，上传到滚动 Release「wordbanks」，给插件的慢速源用；
-#   3. 另外打一个 mirror.zip（index.html + index.json + wordbanks/），
-#      给「只能手动上传」的虚拟主机用：下载 → 解压 → 整个目录传上去就完事。
+#   3. 另外打一个 mirror.zip（wordbank/ 目录，含 index.html + index.json + wordbanks/），
+#      给「只能手动上传」的虚拟主机用：下载 → 解压 → 整个文件夹拖上去就完事。
 #
 # 两个官方源的区别只是取数据的路径，内容完全一样：
-#   快速访问 → 虚拟主机镜像站（手动上传 mirror.zip，读根目录 index.json）
+#   快速访问 → 虚拟主机镜像站（手动上传 mirror.zip，读 <站点>/wordbank/index.json）
 #   慢速访问 → https://github.com/<owner>/<repo>/releases/download/wordbanks/index.json
 
 on:
@@ -78,11 +78,13 @@ jobs:
       - name: 打手动上传用的镜像包
         run: |
           set -euo pipefail
-          node tools/build-wordbank-index.mjs --mirror dist/mirror
-          cd dist/mirror
-          zip -qr ../dictation-wordbank-mirror.zip .
+          # 打成 wordbank/ 一层目录，解压后直接把整个文件夹拖进 htdocs 就行，
+          # 不会覆盖站点根目录的 index.html（那个是博客首页）
+          node tools/build-wordbank-index.mjs --mirror dist/wordbank
+          cd dist
+          zip -qr dictation-wordbank-mirror.zip wordbank
           echo "镜像包内容："
-          unzip -l ../dictation-wordbank-mirror.zip
+          unzip -l dictation-wordbank-mirror.zip
 
       - name: 发布到滚动 Release
         env:
@@ -94,7 +96,7 @@ jobs:
           # 用当前 HEAD：上面可能刚提交过 index.json，说明里的提交号要对得上
           sha=$(git rev-parse HEAD)
           count=$(node -e "const i=require('./build/index.json');console.log(i.books.length)")
-          notes=$(printf '官方词库索引，自动生成，请勿手动编辑。\n\n- 提交：%s\n- 内容：%s 个词库，源文件在 `wordbanks/`\n- 插件用法：选「官方源 · 慢速访问」\n\n`dictation-wordbank-mirror.zip` 是给虚拟主机用的镜像包：下载解压后把里面的 `index.html`、`index.json`、`wordbanks/` 整个传到站点根目录，插件的「官方源 · 快速访问」就能读到。\n' "$sha" "$count")
+          notes=$(printf '官方词库索引，自动生成，请勿手动编辑。\n\n- 提交：%s\n- 内容：%s 个词库，源文件在 `wordbanks/`\n- 插件用法：选「官方源 · 慢速访问」\n\n`dictation-wordbank-mirror.zip` 是给虚拟主机用的镜像包：解压得到一个 `wordbank/` 文件夹，整个拖到站点根目录（htdocs）下即可，插件的「官方源 · 快速访问」读 `<站点>/wordbank/index.json`。别传到站点根目录本身，那会覆盖根目录的 index.html。\n' "$sha" "$count")
 
           if gh release view wordbanks >/dev/null 2>&1; then
             gh release edit wordbanks --notes "$notes"

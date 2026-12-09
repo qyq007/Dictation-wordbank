@@ -4,7 +4,7 @@ ICC-CE「语文 / 英语听写」插件的官方词库仓库。插件的两个�
 
 | 官方源 | 地址 | 谁维护 |
 | --- | --- | --- |
-| 快速访问 | `https://qiyiqi.gt.tc/wordbank/index.json` | 维护者手动上传镜像包 |
+| 快速访问 | `https://qiyiqi.gt.tc/projects/Dictation-wordbank/wordbank/index.json` | 维护者手动上传镜像包 |
 | 慢速访问 | `https://github.com/qyq007/Dictation-wordbank/releases/download/wordbanks/index.json` | GitHub Actions 自动发布 |
 
 两个源**内容完全一样**，区别只是取数据的路径：镜像站国内直连快，Release 不需要额外托管但走 GitHub。

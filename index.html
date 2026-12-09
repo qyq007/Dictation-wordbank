@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>听写词库生成器 · ICC-CE 听写助手</title>
+<style>
+  :root {
+    --accent: #2F6FEB;
+    --accent-dark: #1F5BD0;
+    --text: #1B1F24;
+    --muted: #6B7280;
+    --faint: #9AA3AF;
+    --border: #E3E8EF;
+    --bg: #F6F8FC;
+    --card: #FFFFFF;
+    --chip: #F1F4F9;
+    --ok: #1A7F45;
+    --warn: #B45309;
+    --danger: #D93025;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 24px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header .wrap { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  main { padding: 22px 24px 48px; }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .card + .card { margin-top: 18px; }
+  .card h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 12px;
+    color: var(--text);
+    letter-spacing: .2px;
+  }
+  .card h2 span { color: var(--faint); font-weight: 400; font-size: 12px; margin-left: 6px; }
+  label.field { display: block; margin-bottom: 12px; }
+  label.field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], select, textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+  }
+  input[type=text]:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(47,111,235,.12);
+  }
+  textarea {
+    min-height: 240px;
+    resize: vertical;
+    line-height: 1.7;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+  }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+  .checks { display: flex; gap: 18px; flex-wrap: wrap; margin-top: -4px; }
+  .checks label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .hint code { background: var(--chip); padding: 1px 5px; border-radius: 4px; font-size: 11.5px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    background: var(--chip);
+    color: var(--text);
+    transition: background .15s, color .15s;
+  }
+  button:hover { background: #E4EBF7; }
+  button.primary { background: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-dark); }
+  button.ghost { background: transparent; border: 1px solid var(--border); }
+  pre#json {
+    margin: 0;
+    background: #0F172A;
+    color: #E2E8F0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow: auto;
+    max-height: 460px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12.5px;
+    line-height: 1.65;
+    tab-size: 2;
+  }
+  .stat { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .stat b { color: var(--text); font-weight: 600; }
+  .stat .warn { color: var(--warn); }
+  .stat .danger { color: var(--danger); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.num { color: var(--faint); width: 34px; }
+  .preview-scroll { max-height: 260px; overflow: auto; }
+  .empty { color: var(--faint); font-size: 12.5px; padding: 10px 0; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translate(-50%, 20px);
+    background: #111827;
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .pill {
+    display: inline-block;
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #EAF1FF;
+    color: var(--accent);
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>听写词库生成器</h1>
+    <p>填好设置、粘贴词表，右侧就是可以放进插件的 json。<span class="pill">ICC-CE 听写助手</span></p>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+  <div class="grid">
+
+    <!-- 左：设置 -->
+    <div>
+      <div class="card">
+        <h2>词库信息</h2>
+        <label class="field">
+          <span>词库名称</span>
+          <input type="text" id="bookName" placeholder="例如：八年级上册 Unit 1" value="八年级上册 Unit 1">
+        </label>
+        <div class="row">
+          <label class="field">
+            <span>学科</span>
+            <select id="subject">
+              <option value="english">英语</option>
+              <option value="chinese">语文</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>语言 / 语音</span>
+            <select id="language">
+              <option value="en-US">英文（en-US）</option>
+              <option value="zh-CN">中文（zh-CN）</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" style="margin-bottom:0">
+          <span>备注（可选）</span>
+          <input type="text" id="description" placeholder="例如：第 3 课时，共 20 词">
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>听写设置 <span>载入词库时自动套用</span></h2>
+        <div class="row">
+          <label class="field">
+            <span>报读什么</span>
+            <select id="promptMode">
+              <option value="text">原文</option>
+              <option value="translation">释义</option>
+              <option value="both">原文 + 释义</option>
+              <option value="spell">拼读（逐字母）</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>卡片显示</span>
+            <select id="displayMode">
+              <option value="text">文字</option>
+              <option value="text-translation">文字 + 释义</option>
+              <option value="translation">仅释义</option>
+              <option value="hidden">不显示</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">
+            <span>每词朗读</span>
+            <select id="repeatCount">
+              <option value="1">1 遍</option>
+              <option value="2">2 遍</option>
+              <option value="3">3 遍</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>间隔</span>
+            <select id="intervalSeconds">
+              <option value="3">3 秒</option>
+              <option value="4">4 秒</option>
+              <option value="5" selected>5 秒</option>
+              <option value="6">6 秒</option>
+              <option value="8">8 秒</option>
+              <option value="10">10 秒</option>
+              <option value="15">15 秒</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>语速</span>
+            <select id="rate">
+              <option value="-3">很慢</option>
+              <option value="-2">慢</option>
+              <option value="0" selected>正常</option>
+              <option value="2">快</option>
+              <option value="4">很快</option>
+            </select>
+          </label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="randomOrder" checked> 随机顺序</label>
+          <label><input type="checkbox" id="autoAdvance" checked> 自动下一个</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>词表 <span>一行一个词</span></h2>
+        <textarea id="input" spellcheck="false" placeholder="apple 苹果&#10;banana 香蕉&#10;1. orange 橙子&#10;pear——梨"></textarea>
+        <div class="toolbar">
+          <button class="primary" id="btnParse">生成 json</button>
+          <button id="btnFile">导入 txt</button>
+          <button class="ghost" id="btnSample">填入示例</button>
+          <button class="ghost" id="btnClear">清空</button>
+          <input type="file" id="file" accept=".txt,.csv,.text" hidden>
+        </div>
+        <p class="hint">
+          支持：空格、制表符、<code>,</code> <code>：</code> <code>-</code> <code>—</code> 分隔；
+          行首序号会自动去掉；<code>apple苹果</code> 这种直接连写的也能认；
+          三列（<code>apple⇥苹果⇥n.</code>）第三列会当作词性备注。
+        </p>
+      </div>
+    </div>
+
+    <!-- 右：输出 -->
+    <div>
+      <div class="card">
+        <h2>生成的 json</h2>
+        <pre id="json">// 在左侧粘贴词表，点「生成 json」</pre>
+        <div class="toolbar">
+          <button class="primary" id="btnCopy">复制 json</button>
+          <button id="btnDownload">下载文件</button>
+        </div>
+        <div class="stat" id="stat"></div>
+        <p class="hint">
+          把下载的 json 放进插件的词库目录（面板「打开词库文件夹」），或在面板点「本地 json…」直接选它；
+          想做成一个源让全校用，就把它和 <code>index.json</code> 一起传到你的网站。
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>解析预览 <span id="previewCount"></span></h2>
+        <div class="preview-scroll">
+          <table>
+            <thead>
+              <tr><th>#</th><th>原文</th><th>释义</th><th>备注</th></tr>
+            </thead>
+            <tbody id="preview">
+              <tr><td colspan="4" class="empty">还没有内容</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ── 与插件 TextLineParser 保持一致的解析规则 ─────────────
+  var LEADING_INDEX = /^\s*(?:[（(]\s*\d{1,3}\s*[）)]|\d{1,3}\s*[.、．)）])\s*/;
+  var SPACED_DASH = /\s+(?:-{1,2}|—{1,2}|–{1,2}|=|＝)\s+/;
+  var TIGHT_DASH = /[—–]{1,2}/;
+  var MULTI_SPACE = /[ \u00A0]{2,}/;
+  var HEADER_LIKE = /^(?:unit|lesson|module|part|chapter)\s*\d|词汇表|单词表|生字表|听写单|序号\s*$/i;
+
+  function isCjk(c) {
+    var code = c.charCodeAt(0);
+    return (code >= 0x4E00 && code <= 0x9FFF)
+        || (code >= 0x3400 && code <= 0x4DBF)
+        || (code >= 0xF900 && code <= 0xFAFF);
+  }
+  function isLatin(c) {
+    return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
+  }
+  function hasLatin(s) {
+    for (var i = 0; i < s.length; i++) if (isLatin(s[i])) return true;
+    return false;
+  }
+  function isAllCjk(s) {
+    if (!s) return false;
+    var any = false;
+    for (var i = 0; i < s.length; i++) {
+      if (isLatin(s[i])) return false;
+      if (isCjk(s[i])) any = true;
+    }
+    return any;
+  }
+  function hasWordChar(s) {
+    for (var i = 0; i < s.length; i++) {
+      if (/[\p{L}\p{N}]/u.test(s[i])) return true;
+    }
+    return false;
+  }
+  function clean(s) {
+    if (!s) return "";
+    s = s.trim();
+    s = s.replace(/^["'“”‘’]+|["'“”‘’]+$/g, "");
+    if (/[。;；]$/.test(s)) s = s.slice(0, -1);
+    return s.trim();
+  }
+  function looksLikeHeader(line) {
+    if (HEADER_LIKE.test(line)) return true;
+    if (line.length <= 16) {
+      var wordCol = /单词|英文|拼音|生字/.test(line);
+      var meanCol = /释义|词义|中文|翻译|意思/.test(line);
+      if (wordCol && meanCol) return true;
+    }
+    return false;
+  }
+  function splitAt(line, sep) {
+    var i = line.indexOf(sep);
+    if (i <= 0 || i >= line.length - 1) return null;
+    return [line.slice(0, i), line.slice(i + 1)];
+  }
+  function build(left, right, hint) {
+    left = clean(left);
+    right = clean(right);
+    if (!left && !right) return null;
+    if (left && right && isAllCjk(left) && hasLatin(right)) {
+      var tmp = left; left = right; right = tmp;
+    }
+    return { text: left, translation: right, hint: clean(hint || "") };
+  }
+  function splitAtScriptBoundary(line) {
+    for (var i = 1; i < line.length; i++) {
+      var cur = line[i];
+      if (!isCjk(cur) && !isLatin(cur)) continue;
+      var j = i - 1;
+      while (j >= 0 && (line[j] === " " || line[j] === "\t")) j--;
+      if (j < 0) continue;
+      var prev = line[j];
+      if ((isLatin(prev) && isCjk(cur)) || (isCjk(prev) && isLatin(cur))) {
+        return [line.slice(0, j + 1), line.slice(i)];
+      }
+    }
+    return null;
+  }
+
+  /** 解析一行，返回 {text, translation, hint} 或 null */
+  function parseLine(raw) {
+    if (raw == null) return null;
+
+    var line = String(raw).replace(/\u3000/g, " ").trim();
+    if (!line) return null;
+
+    line = line.replace(LEADING_INDEX, "").trim();
+    if (!line || !hasWordChar(line) || looksLikeHeader(line)) return null;
+
+    // 三列：原文 ⇥ 释义 ⇥ 词性
+    var cells = line.split("\t").map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+    if (cells.length >= 3) return build(cells[0], cells[1], cells.slice(2).join(" "));
+    if (cells.length === 2) return build(cells[0], cells[1], "");
+
+    var m = SPACED_DASH.exec(line);
+    if (m) return build(line.slice(0, m.index), line.slice(m.index + m[0].length), "");
+
+    m = TIGHT_DASH.exec(line);
+    if (m) return build(line.slice(0, m.index), line.slice(m.index + m[0].length), "");
+
+    var pair = splitAt(line, "：") || splitAt(line, ":");
+    if (pair) return build(pair[0], pair[1], "");
+
+    pair = splitAt(line, ",") || splitAt(line, "，");
+    if (pair && !(isAllCjk(pair[0]) && isAllCjk(pair[1]))) return build(pair[0], pair[1], "");
+
+    m = MULTI_SPACE.exec(line);
+    if (m) return build(line.slice(0, m.index), line.slice(m.index + m[0].length), "");
+
+    var space = line.indexOf(" ");
+    if (space > 0 && space < line.length - 1) {
+      var left = line.slice(0, space);
+      var right = line.slice(space + 1);
+      if ((hasLatin(left) && isAllCjk(right)) || (isAllCjk(left) && hasLatin(right))) {
+        return build(left, right, "");
+      }
+    }
+
+    pair = splitAtScriptBoundary(line);
+    if (pair) return build(pair[0], pair[1], "");
+
+    var text = clean(line);
+    return text ? { text: text, translation: "", hint: "" } : null;
+  }
+
+  /** 整段文本 → 去重后的词条 */
+  function parseText(text) {
+    var items = [];
+    var seen = Object.create(null);
+    var duplicate = 0;
+    var skipped = 0;
+
+    String(text || "").split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      var entry = parseLine(line);
+      if (!entry || !entry.text) { skipped++; return; }
+      var key = entry.text.toLowerCase();
+      if (seen[key]) { duplicate++; return; }
+      seen[key] = true;
+      items.push(entry);
+    });
+
+    return { items: items, duplicate: duplicate, skipped: skipped };
+  }
+
+  // ── 界面 ────────────────────────────────────────────────
+  var $ = function (id) { return document.getElementById(id); };
+
+  var el = {
+    bookName: $("bookName"), subject: $("subject"), language: $("language"),
+    description: $("description"), promptMode: $("promptMode"), displayMode: $("displayMode"),
+    repeatCount: $("repeatCount"), intervalSeconds: $("intervalSeconds"), rate: $("rate"),
+    randomOrder: $("randomOrder"), autoAdvance: $("autoAdvance"),
+    input: $("input"), json: $("json"), stat: $("stat"),
+    preview: $("preview"), previewCount: $("previewCount"), toast: $("toast"),
+    btnParse: $("btnParse"), btnFile: $("btnFile"), btnSample: $("btnSample"),
+    btnClear: $("btnClear"), btnCopy: $("btnCopy"), btnDownload: $("btnDownload"),
+    file: $("file")
+  };
+
+  var lastJson = "";
+
+  function toast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () { el.toast.classList.remove("show"); }, 1800);
+  }
+
+  function buildJson() {
+    var parsed = parseText(el.input.value);
+
+    var payload = {
+      schema: "iccce-dictation-book/1",
+      name: el.bookName.value.trim() || "未命名词库",
+      subject: el.subject.value,
+      language: el.language.value,
+      settings: {
+        promptMode: el.promptMode.value,
+        displayMode: el.displayMode.value,
+        repeatCount: Number(el.repeatCount.value),
+        intervalSeconds: Number(el.intervalSeconds.value),
+        rate: Number(el.rate.value),
+        randomOrder: el.randomOrder.checked,
+        autoAdvance: el.autoAdvance.checked
+      },
+      items: parsed.items.map(function (item) {
+        var out = { text: item.text };
+        if (item.translation) out.translation = item.translation;
+        if (item.hint) out.hint = item.hint;
+        return out;
+      })
+    };
+
+    var description = el.description.value.trim();
+    if (description) payload.description = description;
+
+    return { payload: payload, parsed: parsed };
+  }
+
+  function render() {
+    var result = buildJson();
+    var payload = result.payload;
+    var parsed = result.parsed;
+
+    lastJson = JSON.stringify(payload, null, 2);
+    el.json.textContent = lastJson;
+
+    var stats = [];
+    stats.push("共 <b>" + payload.items.length + "</b> 条");
+    if (parsed.duplicate) stats.push('<span class="warn">重复 ' + parsed.duplicate + " 条已忽略</span>");
+    if (parsed.skipped) stats.push('<span class="danger">跳过 ' + parsed.skipped + " 行</span>");
+    if (!payload.items.length) stats.push('<span class="danger">词表是空的</span>');
+    el.stat.innerHTML = stats.join("<span>·</span>");
+
+    // 预览表
+    el.preview.innerHTML = "";
+    if (!payload.items.length) {
+      var tr = document.createElement("tr");
+      var td = document.createElement("td");
+      td.colSpan = 4;
+      td.className = "empty";
+      td.textContent = "还没有解析出词条";
+      tr.appendChild(td);
+      el.preview.appendChild(tr);
+      el.previewCount.textContent = "";
+      return;
+    }
+
+    var limit = Math.min(payload.items.length, 200);
+    for (var i = 0; i < limit; i++) {
+      var item = payload.items[i];
+      var row = document.createElement("tr");
+
+      var indexCell = document.createElement("td");
+      indexCell.className = "num";
+      indexCell.textContent = (i + 1);
+
+      var textCell = document.createElement("td");
+      textCell.textContent = item.text;
+
+      var translationCell = document.createElement("td");
+      translationCell.textContent = item.translation || "";
+
+      var hintCell = document.createElement("td");
+      hintCell.textContent = item.hint || "";
+
+      row.appendChild(indexCell);
+      row.appendChild(textCell);
+      row.appendChild(translationCell);
+      row.appendChild(hintCell);
+      el.preview.appendChild(row);
+    }
+
+    el.previewCount.textContent = payload.items.length > limit
+      ? "（前 " + limit + " 条，共 " + payload.items.length + " 条）"
+      : "（共 " + payload.items.length + " 条）";
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制到剪贴板"); },
+        function () { fallbackCopy(text); });
+      return;
+    }
+    fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      var ok = document.execCommand("copy");
+      toast(ok ? "已复制到剪贴板" : "复制失败，请手动选中复制");
+    } catch (e) {
+      toast("复制失败，请手动选中复制");
+    }
+    document.body.removeChild(area);
+  }
+
+  function download() {
+    var name = (el.bookName.value.trim() || "词库").replace(/[\\/:*?"<>|]/g, "_");
+    var blob = new Blob([lastJson], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = name + ".json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast("已下载 " + name + ".json");
+  }
+
+  // 学科切换时给一套合理默认值（用户改过就不再覆盖）
+  var touched = {};
+  ["promptMode", "displayMode", "language"].forEach(function (key) {
+    el[key].addEventListener("change", function () { touched[key] = true; });
+  });
+
+  el.subject.addEventListener("change", function () {
+    var chinese = el.subject.value === "chinese";
+    if (!touched.language) el.language.value = chinese ? "zh-CN" : "en-US";
+    if (!touched.promptMode) el.promptMode.value = "text";
+    if (!touched.displayMode) el.displayMode.value = chinese ? "hidden" : "text";
+  });
+
+  el.btnParse.addEventListener("click", function () {
+    render();
+    toast("已生成");
+  });
+
+  el.btnCopy.addEventListener("click", function () { copyText(lastJson); });
+  el.btnDownload.addEventListener("click", download);
+
+  el.btnFile.addEventListener("click", function () { el.file.click(); });
+  el.file.addEventListener("change", function (event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function () {
+      el.input.value = String(reader.result || "");
+      render();
+      toast("已导入 " + file.name);
+    };
+    reader.readAsText(file, "utf-8");
+    event.target.value = "";
+  });
+
+  el.btnSample.addEventListener("click", function () {
+    el.input.value = [
+      "单词 释义",
+      "1. anyone 任何人",
+      "2. anywhere 任何地方",
+      "wonderful 精彩的；绝妙的",
+      "few\t不多；很少",
+      "most — 大多数；最多",
+      "something 某事；某物",
+      "nothing：没有什么",
+      "everyone 每人；人人",
+      "myself 我自己",
+      "yourself 你自己"
+    ].join("\n");
+    render();
+  });
+
+  el.btnClear.addEventListener("click", function () {
+    el.input.value = "";
+    render();
+  });
+
+  var timer = null;
+  el.input.addEventListener("input", function () {
+    clearTimeout(timer);
+    timer = setTimeout(render, 250);
+  });
+
+  ["bookName", "description"].forEach(function (key) {
+    el[key].addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(render, 250);
+    });
+  });
+
+  ["promptMode", "displayMode", "repeatCount", "intervalSeconds", "rate", "language", "subject"].forEach(function (key) {
+    el[key].addEventListener("change", render);
+  });
+  ["randomOrder", "autoAdvance"].forEach(function (key) {
+    el[key].addEventListener("change", render);
+  });
+
+  el.btnSample.click();
+})();
+</script>
+</body>
+</html>

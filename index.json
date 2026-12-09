@@ -2,25 +2,47 @@
   "schema": "iccce-dictation-source/1",
   "name": "ICC-CE 官方词库",
   "description": "语文 / 英语听写词库，按教材单元整理；由 wordbanks/ 目录自动生成，请勿手改。",
-  "updated": "2026-12-09T14:36:07Z",
+  "updated": "2026-12-09T15:01:47Z",
   "books": [
     {
-      "id": "en-sample",
+      "id": "人教版/八年级/unit1",
       "name": "八年级英语 Unit 1",
       "subject": "english",
       "language": "en-US",
+      "group": "人教版/八年级",
       "description": "英语词库示例。text 是要听写的英文，translation 是中文释义，hint 可写词性。",
       "count": 22,
-      "url": "wordbanks/en-sample.json"
+      "url": "wordbanks/english/人教版/八年级/unit1.json"
     },
     {
-      "id": "ch-sample",
+      "id": "人教版/八年级/unit2",
+      "name": "八年级英语 Unit 2",
+      "subject": "english",
+      "language": "en-US",
+      "group": "人教版/八年级",
+      "description": "示例：同一个年级下的第二个单元。目录里放几个文件就有几个单元，插件按目录显示。",
+      "count": 8,
+      "url": "wordbanks/english/人教版/八年级/unit2.json"
+    },
+    {
+      "id": "外研版/八年级/unit1",
+      "name": "八年级英语 Unit 1（外研版）",
+      "subject": "english",
+      "language": "en-US",
+      "group": "外研版/八年级",
+      "description": "示例：另一个教材版本。仓库里 wordbanks/english/<版本>/<年级>/<单元>.json，插件面板按这个层级显示。",
+      "count": 6,
+      "url": "wordbanks/english/外研版/八年级/unit1.json"
+    },
+    {
+      "id": "人教版/七年级/unit1",
       "name": "七年级语文词语",
       "subject": "chinese",
       "language": "zh-CN",
+      "group": "人教版/七年级",
       "description": "语文词库示例。text 是要听写的中文词语，报读时用中文语音读出 text；translation 可写释义。",
       "count": 20,
-      "url": "wordbanks/ch-sample.json"
+      "url": "wordbanks/chinese/人教版/七年级/unit1.json"
     }
   ]
 }

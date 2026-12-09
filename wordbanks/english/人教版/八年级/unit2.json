@@ -1,0 +1,22 @@
+{
+  "schema": "iccce-dictation-book/1",
+  "name": "八年级英语 Unit 2",
+  "subject": "english",
+  "language": "en-US",
+  "description": "示例：同一个年级下的第二个单元。目录里放几个文件就有几个单元，插件按目录显示。",
+  "items": [
+    { "text": "decision", "translation": "决定", "hint": "n." },
+    { "text": "invention", "translation": "发明", "hint": "n." },
+    { "text": "electricity", "translation": "电；电力", "hint": "n." },
+    { "text": "translate", "translation": "翻译", "hint": "v." },
+    { "text": "suddenly", "translation": "突然地", "hint": "adv." },
+    { "text": "pleasure", "translation": "愉快；快乐", "hint": "n." },
+    { "text": "daily", "translation": "每日的；日常的", "hint": "adj." },
+    { "text": "knowledge", "translation": "知识", "hint": "n." }
+  ],
+  "settings": {
+    "promptMode": "text",
+    "displayMode": "text-translation",
+    "intervalSeconds": 6
+  }
+}

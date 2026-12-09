@@ -87,19 +87,32 @@ try {
   console.log("（没有 index.json，跳过与脚本结果的对照）");
 }
 const booksDir = path.join(root, "wordbanks");
-const names = fs.readdirSync(booksDir).filter((n) => n.endsWith(".json"));
+
+/** 递归列出 wordbanks/ 下的 json，返回相对仓库根的 posix 路径 */
+function walkBooks(dir) {
+  const out = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (name.startsWith(".")) continue;
+    const full = path.join(dir, name);
+    if (fs.statSync(full).isDirectory()) out.push(...walkBooks(full));
+    else if (name.toLowerCase().endsWith(".json")) out.push(path.relative(root, full).split(path.sep).join("/"));
+  }
+  return out;
+}
+
+const names = walkBooks(booksDir).sort();
 
 const produced = [];
-for (const name of names) {
-  const text = fs.readFileSync(path.join(booksDir, name), "utf8");
-  const result = gen.validateBook("wordbanks/" + name, text, Buffer.byteLength(text, "utf8"));
+for (const rel of names) {
+  const text = fs.readFileSync(path.join(root, rel), "utf8");
+  const result = gen.validateBook(rel, text, Buffer.byteLength(text, "utf8"));
   if (!result.book) {
     failed++;
-    console.log("✗ " + name + " 没通过：" + result.errors.join("；"));
+    console.log("✗ " + rel + " 没通过：" + result.errors.join("；"));
     continue;
   }
   produced.push(result.book);
-  console.log("✓ " + name + " → " + result.book.id + "（" + result.book.count + " 条，提醒 " + result.warnings.length + " 条）");
+  console.log("✓ " + rel + " → " + result.book.id + "（" + result.book.count + " 条，提醒 " + result.warnings.length + " 条）");
 }
 
 check("词库条目与 index.json 一致（按 id 排序后）",
@@ -128,6 +141,16 @@ check("重复词条只提醒", true, errs("a.json", { name: "x", subject: "engli
 check("未知字段只提醒", true, errs("a.json", { name: "x", subject: "english", items: [{ text: "a", extra: 1 }] }).warnings.some((w) => w.includes("多余字段")));
 check("路径自动收敛到 wordbanks/", "wordbanks/chinese/x.json",
   errs("chinese/x.json", { name: "x", subject: "chinese", items: [{ text: "静" }] }).book.url);
+check("目录层级进 group", "人教版/八年级",
+  errs("english/人教版/八年级/unit1.json", { name: "x", subject: "english", items: [{ text: "a" }] }).book.group);
+check("id 带目录", "人教版/八年级/unit1",
+  errs("english/人教版/八年级/unit1.json", { name: "x", subject: "english", items: [{ text: "a" }] }).book.id);
+check("学科那一层不算目录", undefined,
+  errs("english/unit1.json", { name: "x", subject: "english", items: [{ text: "a" }] }).book.group);
+check("json 里的 group 覆盖目录", "自定义/层级",
+  errs("english/x/y/unit1.json", { name: "x", subject: "english", group: "自定义 / 层级", items: [{ text: "a" }] }).book.group);
+check("group 里有 .. 报错", true,
+  errs("a.json", { name: "x", subject: "english", group: "../逃出去", items: [{ text: "a" }] }).errors.some((e) => e.includes("..")));
 check("空 version/description 不写进索引", false,
   Object.prototype.hasOwnProperty.call(errs("a.json", good).book, "version"));
 check("中文 subject 归一", "chinese",
@@ -145,22 +168,23 @@ check("解析冒号", { text: "nothing", translation: "没有什么", hint: "" }
 store["indexName"].value = "ICC-CE 官方词库";
 store["indexDesc"].value = index.description;
 
-const fakeFiles = names.map((n) => {
-  const text = fs.readFileSync(path.join(booksDir, n), "utf8");
+const fakeFiles = names.map((rel) => {
+  const text = fs.readFileSync(path.join(root, rel), "utf8");
   return {
-    // 故意带上仓库目录名，验证 normalizePath 能收敛到 wordbanks/
-    path: "Dictation-wordbank/wordbanks/" + n,
-    file: { name: n, size: Buffer.byteLength(text, "utf8"), __text: text }
+    // 故意带上仓库目录名，验证 normalizePath 能收敛到 wordbanks/ 且保留子目录
+    path: "Dictation-wordbank/" + rel,
+    file: { name: path.basename(rel), size: Buffer.byteLength(text, "utf8"), __text: text }
   };
 });
 gen.addFiles(fakeFiles);
 
 const rendered = JSON.parse(store["indexJson"].textContent);
-check("渲染出 2 个词库", 2, rendered.books.length);
-check("渲染顺序：英语在前", ["en-sample", "ch-sample"], rendered.books.map((b) => b.id));
-check("文件表 2 行", 2, store["fileRows"].children.length);
-check("清单 2 行", 2, store["bookRows"].children.length);
-check("统计里有总数", true, store["indexStat"].innerHTML.indexOf("<b>2</b>") >= 0);
+check("渲染出 " + produced.length + " 个词库", produced.length, rendered.books.length);
+check("渲染顺序：英语在前、目录内按名字", ["人教版/八年级/unit1", "人教版/八年级/unit2", "外研版/八年级/unit1", "人教版/七年级/unit1"],
+  rendered.books.map((b) => b.id));
+check("文件表 " + names.length + " 行", names.length, store["fileRows"].children.length);
+check("清单 " + names.length + " 行", names.length, store["bookRows"].children.length);
+check("统计里有总数", true, store["indexStat"].innerHTML.indexOf("<b>" + names.length + "</b>") >= 0);
 check("渲染结果和脚本一致", index.books, rendered.books);
 
 gen.addFiles([{
@@ -171,8 +195,8 @@ gen.addFiles([{
     __text: '{"name":"x","subject":"english","items":[{"text":"a"}]}'
   }
 }]);
-check("坏文件不进索引", 2, JSON.parse(store["indexJson"].textContent).books.length);
-check("坏文件在列表里标红", 3, store["fileRows"].children.length);
+check("坏文件不进索引", names.length, JSON.parse(store["indexJson"].textContent).books.length);
+check("坏文件在列表里标红", names.length + 1, store["fileRows"].children.length);
 check("错误列表可见", false, store["issues"].hidden);
 
 console.log(failed ? "\n" + failed + " 项未通过" : "\n全部通过");

@@ -12,17 +12,20 @@
  *   node tools/build-wordbank-index.mjs --check        # 只校验，CI 用；有错退出码 1
  *
  * 设计约定：
- *   · 词库文件放 wordbanks/ 下（可以再分 english/ chinese/ 子目录，也可以平铺），
- *     文件名（不含扩展名）就是词库 Id；
+ *   · 词库文件放 wordbanks/ 下，可以随便分目录（例如 wordbanks/english/人教版/八年级/unit1.json），
+ *     目录层级会原样写进索引的 group 字段，插件面板按它显示成文件树；
+ *   · 文件名（不含扩展名）是词库的短 Id，全仓库不能重名；索引里的 id 是「目录/文件名」，
+ *     例如 人教版/八年级/unit1，保证不同版本下的 unit1 不会撞车；
+ *   · 想用中文目录名但不想让它显示成目录名？在词库 json 里写 "group": "人教版 / 八年级" 覆盖显示层级；
  *   · index.json 由本脚本生成，不要手改——PR 里只提交 wordbanks/ 下的文件；
- *   · 索引里的 url 是相对路径（如 wordbanks/en-sample.json），
+ *   · 索引里的 url 是相对路径（如 wordbanks/english/unit1.json），
  *     镜像站直接按目录取；Release 版额外写 base，插件按 base 解析成 raw 地址。
  *
  * 只依赖 Node 内置模块，GitHub Actions 里无需 npm install。
  */
 
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, copyFileSync, rmSync, existsSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCHEMA_SOURCE = 'iccce-dictation-source/1';
@@ -117,6 +120,30 @@ function isPlainObject(value) {
   return value != null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** 把 group 收敛成 "a/b/c"：去首尾斜杠、去空白、拒绝 . 和 .. */
+function normalizeGroup(value) {
+  const raw = String(value == null ? '' : value).replace(/\\/g, '/').trim();
+  if (!raw) return { group: '', error: '' };
+
+  const parts = raw.split('/').map((part) => part.trim()).filter(Boolean);
+  for (const part of parts) {
+    if (part === '.' || part === '..') return { group: '', error: 'group 里不能有 . 或 ..' };
+  }
+  if (parts.join('/').length > 120) return { group: '', error: 'group 太长（超过 120 个字符）' };
+
+  return { group: parts.join('/'), error: '' };
+}
+
+/**
+ * 词库在 wordbanks/ 下的目录层级，例如 wordbanks/english/人教版/八年级/unit1.json → 人教版/八年级。
+ * 第一层如果就是学科（english / chinese / 英语 / 语文），只是仓库里用来分类的，不算进显示层级。
+ */
+function folderGroup(rel, subject) {
+  const parts = rel.split('/').slice(1, -1);
+  if (parts.length > 0 && subject && normalizeSubject(parts[0]) === subject) parts.shift();
+  return parts.join('/');
+}
+
 /** 校验单个词库文件，返回 { book, errors, warnings } */
 function validateBook(filePath, root, text) {
   const errors = [];
@@ -149,9 +176,15 @@ function validateBook(filePath, root, text) {
 
   if (!data.schema) warnings.push(rel + '：建议写 "schema": "iccce-dictation-book/1"');
 
-  // Id 必须与文件名一致，否则缓存与下拉框会对不上
+  // 目录层级（第一层是学科的话不算，那只是仓库里用来分类的）
+  const folder = folderGroup(rel, normalizeSubject(data.subject));
+
+  // Id 必须与文件名一致（或写全路径 id），否则缓存与下拉框会对不上
   const id = typeof data.id === 'string' ? data.id.trim() : '';
-  if (id && id !== stem) push(errors, 'id（' + id + '）必须和文件名（' + stem + '）一致，或直接删掉 id 字段');
+  const expectedId = folder ? folder + '/' + stem : stem;
+  if (id && id !== stem && id !== expectedId) {
+    push(errors, 'id（' + id + '）必须和文件名（' + stem + '）或完整路径（' + expectedId + '）一致，或直接删掉 id 字段');
+  }
 
   const name = typeof data.name === 'string' ? data.name.trim() : '';
   if (!name) push(errors, '缺少 name（词库名称）');
@@ -174,6 +207,16 @@ function validateBook(filePath, root, text) {
 
   const description = typeof data.description === 'string' ? data.description.trim() : '';
   if (description.length > 120) push(warnings, 'description 超过 120 个字，面板里会显示不下');
+
+  // 目录层级就是索引里的 group；词库 json 里写 group / folder 可以覆盖显示层级
+  let group = folder;
+  const declaredGroup = typeof data.group === 'string' ? data.group
+    : typeof data.folder === 'string' ? data.folder : '';
+  if (declaredGroup.trim()) {
+    const normalized = normalizeGroup(declaredGroup);
+    if (normalized.error) push(errors, normalized.error);
+    else group = normalized.group;
+  }
 
   // 词条
   const items = data.items;
@@ -237,13 +280,45 @@ function validateBook(filePath, root, text) {
   if (errors.length > 0) return { book: null, errors, warnings };
 
   // 空字段不写进索引，读起来干净些
-  const book = { id: stem, name, subject, language };
+  // id 带上目录：不同版本/年级下都叫 unit1.json 也不会撞车
+  const book = { id: group ? group + '/' + stem : stem, name, subject, language };
+  if (group) book.group = group;
   if (version) book.version = version;
   if (description) book.description = description;
   book.count = items.length;
   book.url = rel;
 
   return { book, errors, warnings };
+}
+
+/** 按 学科 → 目录层级 打印一棵树，方便一眼看出仓库结构 */
+function printTree(books) {
+  const subjects = [
+    ['english', '英语'],
+    ['chinese', '语文']
+  ];
+
+  for (const [key, label] of subjects) {
+    const group = books.filter((book) => book.subject === key);
+    if (group.length === 0) continue;
+
+    console.log('  ' + label + '（' + group.length + '）');
+
+    const folders = new Map();
+    for (const book of group) {
+      const path = book.group || '';
+      if (!folders.has(path)) folders.set(path, []);
+      folders.get(path).push(book);
+    }
+
+    const paths = [...folders.keys()].sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }));
+    for (const path of paths) {
+      if (path) console.log('    ├─ ' + path + '/');
+      for (const book of folders.get(path)) {
+        console.log('    ' + (path ? '│  ' : '├─') + ' ' + book.name + ' · ' + book.count + ' 条');
+      }
+    }
+  }
 }
 
 function checkRange(push, errors, value, label, min, max) {
@@ -333,7 +408,7 @@ function writeMirror(options, files) {
     '  └─ ' + BOOKS_DIR + '/（' + files.length + ' 个词库，' + kb + ' KB）'
   );
   console.log('把 ' + target + ' 整个文件夹拖到虚拟主机的站点根目录（htdocs）下，');
-  console.log('插件读 <站点>/' + path.basename(target) + '/index.json 就是快速源；别传到根目录本身，会盖掉首页。');
+  console.log('插件读 <站点>/' + basename(target) + '/index.json 就是快速源；别传到根目录本身，会盖掉首页。');
 }
 
 // ── 主流程 ──────────────────────────────────────────────────
@@ -380,6 +455,8 @@ function main() {
   books.sort((a, b) => {
     const rank = (subjectRank[a.subject] ?? 9) - (subjectRank[b.subject] ?? 9);
     if (rank !== 0) return rank;
+    const byGroup = String(a.group || '').localeCompare(String(b.group || ''), 'zh-CN', { numeric: true });
+    if (byGroup !== 0) return byGroup;
     return a.name.localeCompare(b.name, 'zh-CN', { numeric: true });
   });
 
@@ -388,9 +465,7 @@ function main() {
     const english = books.filter((book) => book.subject === 'english').length;
     const chinese = books.filter((book) => book.subject === 'chinese').length;
     console.log('扫描 ' + files.length + ' 个文件，通过 ' + books.length + ' 个（英语 ' + english + ' / 语文 ' + chinese + '）');
-    for (const book of books) {
-      console.log('  ✓ ' + book.url + '  ' + book.name + ' · ' + book.count + ' 条');
-    }
+    printTree(books);
     for (const warning of warnings) console.log('  ⚠ ' + warning);
     for (const error of errors) console.log('  ✗ ' + error);
   }

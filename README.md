@@ -4,12 +4,13 @@ ICC-CE「语文 / 英语听写」插件的官方词库仓库。插件的两个�
 
 | 官方源 | 地址 | 谁维护 |
 | --- | --- | --- |
-| 快速访问 | `https://<作者的虚拟主机>/index.json` | 维护者手动上传镜像包 |
+| 快速访问 | `https://qiyiqi.gt.tc/wordbank/index.json` | 维护者手动上传镜像包 |
 | 慢速访问 | `https://github.com/qyq007/Dictation-wordbank/releases/download/wordbanks/index.json` | GitHub Actions 自动发布 |
 
 两个源**内容完全一样**，区别只是取数据的路径：镜像站国内直连快，Release 不需要额外托管但走 GitHub。
 
 - 词库文件放 `wordbanks/` 下，一个文件就是一个词库；
+- 目录随便分（`wordbanks/english/人教版/八年级/unit1.json`），插件按目录显示成文件树；
 - 根目录 `index.json` 由脚本扫描生成，**不要手改**；
 - 根目录 `index.html` 是给老师用的生成器页面（粘词表 → 出 json），也部署在镜像站上；
 - 格式说明见 [词库格式.md](词库格式.md)，仓库与工作流细节见 [词库仓库.md](词库仓库.md)。
@@ -17,7 +18,18 @@ ICC-CE「语文 / 英语听写」插件的官方词库仓库。插件的两个�
 ## 提一个新词库
 
 1. 在 `wordbanks/` 下新建 `<id>.json`（**文件名就是词库 Id**：小写字母、数字、`.` `_` `-`）。
-   可以平铺，也可以按学科分子目录，例如 `wordbanks/english/en-8a-unit1.json`。
+   目录想怎么分就怎么分，插件会按层级显示：
+
+```
+wordbanks/
+├─ english/人教版/八年级/unit1.json   → 人教版 / 八年级 / Unit 1
+├─ english/人教版/八年级/unit2.json
+├─ english/外研版/八年级/unit1.json
+└─ chinese/人教版/七年级/unit1.json
+```
+
+   第一层 `english` / `chinese` 只是仓库分类，不算显示层级；想换显示名就在 json 里写
+   `"group": "人教版/八年级"`。
 2. 按 [词库格式.md](词库格式.md) 写内容，最小可用：
 
 ```json

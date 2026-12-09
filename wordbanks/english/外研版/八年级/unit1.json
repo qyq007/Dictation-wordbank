@@ -1,0 +1,15 @@
+{
+  "schema": "iccce-dictation-book/1",
+  "name": "八年级英语 Unit 1（外研版）",
+  "subject": "english",
+  "language": "en-US",
+  "description": "示例：另一个教材版本。仓库里 wordbanks/english/<版本>/<年级>/<单元>.json，插件面板按这个层级显示。",
+  "items": [
+    { "text": "journey", "translation": "旅行；旅程", "hint": "n." },
+    { "text": "discover", "translation": "发现", "hint": "v." },
+    { "text": "amazing", "translation": "令人惊奇的", "hint": "adj." },
+    { "text": "tradition", "translation": "传统", "hint": "n." },
+    { "text": "compare", "translation": "比较", "hint": "v." },
+    { "text": "culture", "translation": "文化", "hint": "n." }
+  ]
+}

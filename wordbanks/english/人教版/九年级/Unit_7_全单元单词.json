@@ -1,0 +1,237 @@
+{
+  "schema": "iccce-dictation-book/1",
+  "name": "九年级上册 Unit 7",
+  "subject": "english",
+  "language": "en-US",
+  "settings": {
+    "promptMode": "text",
+    "displayMode": "text",
+    "repeatCount": 1,
+    "intervalSeconds": 5,
+    "rate": 0,
+    "randomOrder": true,
+    "autoAdvance": true
+  },
+  "items": [
+    {
+      "text": "rhythm",
+      "translation": "节奏；韵律"
+    },
+    {
+      "text": "folk 民间的",
+      "translation": "民间音乐 各位"
+    },
+    {
+      "text": "classical",
+      "translation": "古典音乐的；古典的"
+    },
+    {
+      "text": "pop",
+      "translation": "流行音乐 蹦出"
+    },
+    {
+      "text": "jazz",
+      "translation": "爵士乐"
+    },
+    {
+      "text": "rap",
+      "translation": "说唱乐，表演说唱乐"
+    },
+    {
+      "text": "traditional",
+      "translation": "传统的；习俗的"
+    },
+    {
+      "text": "dance to",
+      "translation": "随着跳舞"
+    },
+    {
+      "text": "sing along to",
+      "translation": "随着唱"
+    },
+    {
+      "text": "lyric",
+      "translation": "歌词 ，抒情的"
+    },
+    {
+      "text": "electric",
+      "translation": "电的；令人激动的"
+    },
+    {
+      "text": "electric guitar",
+      "translation": "电吉他"
+    },
+    {
+      "text": "keyboard",
+      "translation": "电子琴；键盘"
+    },
+    {
+      "text": "trumpet",
+      "translation": "小号；喇叭"
+    },
+    {
+      "text": "style",
+      "translation": "风格；方式"
+    },
+    {
+      "text": "piece",
+      "translation": "一首；一篇"
+    },
+    {
+      "text": "performance",
+      "translation": "演出；表演"
+    },
+    {
+      "text": "golden",
+      "translation": "金色的"
+    },
+    {
+      "text": "lover",
+      "translation": "情人；爱好者"
+    },
+    {
+      "text": "romantic",
+      "translation": "浪漫的；爱情的"
+    },
+    {
+      "text": "performer",
+      "translation": "演奏者；表演者"
+    },
+    {
+      "text": "purple",
+      "translation": "紫色 ，紫色的"
+    },
+    {
+      "text": "gifted",
+      "translation": "有天赋的"
+    },
+    {
+      "text": "poet",
+      "translation": "诗人"
+    },
+    {
+      "text": "policewoman",
+      "translation": "女警察"
+    },
+    {
+      "text": "deaf",
+      "translation": "聋的"
+    },
+    {
+      "text": "composer",
+      "translation": "作曲家"
+    },
+    {
+      "text": "electronic",
+      "translation": "电子的"
+    },
+    {
+      "text": "download",
+      "translation": "下载，已下载的数据资料"
+    },
+    {
+      "text": "rating",
+      "translation": "评分；等级"
+    },
+    {
+      "text": "hats off (to sb)",
+      "translation": "（向某人）表示敬佩"
+    },
+    {
+      "text": "genius",
+      "translation": "天才人物；天赋"
+    },
+    {
+      "text": "pianist",
+      "translation": "钢琴家；钢琴演奏者"
+    },
+    {
+      "text": "outdo",
+      "translation": "胜过"
+    },
+    {
+      "text": "widen",
+      "translation": "拓宽；（使）扩展"
+    },
+    {
+      "text": "soul",
+      "translation": "真挚情感；灵魂"
+    },
+    {
+      "text": "look down on",
+      "translation": "轻视；蔑视"
+    },
+    {
+      "text": "Polish",
+      "translation": "波兰的，波兰人；波兰语"
+    },
+    {
+      "text": "characteristic",
+      "translation": "特征，品质，典型的，独特的"
+    },
+    {
+      "text": "proudly",
+      "translation": "自豪地；壮观地"
+    },
+    {
+      "text": "funeral",
+      "translation": "葬礼"
+    },
+    {
+      "text": "young and old",
+      "translation": "老老少少"
+    },
+    {
+      "text": "profession",
+      "translation": "职业；行业"
+    },
+    {
+      "text": "contribution",
+      "translation": "贡献；捐款"
+    },
+    {
+      "text": "cartoon",
+      "translation": "动画片；漫画"
+    },
+    {
+      "text": "fair",
+      "translation": "公平的；合理的，露天游乐场；集市"
+    },
+    {
+      "text": "fair and square",
+      "translation": "光明正大"
+    },
+    {
+      "text": "tape",
+      "translation": "磁带；录像带"
+    },
+    {
+      "text": "tap",
+      "translation": "用（手指或脚）打节拍；轻敲 ，水龙头；轻拍"
+    },
+    {
+      "text": "tap one’s feet",
+      "translation": "用脚打节拍"
+    },
+    {
+      "text": "champion",
+      "translation": "冠军 ，捍卫"
+    },
+    {
+      "text": "flowing",
+      "translation": "流畅的；松散的"
+    },
+    {
+      "text": "finger",
+      "translation": "手指"
+    },
+    {
+      "text": "schoolmate",
+      "translation": "同学"
+    },
+    {
+      "text": "nowadays",
+      "translation": "现在；目前"
+    }
+  ]
+}

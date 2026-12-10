@@ -934,7 +934,7 @@
 
     var spaced = text.replace(SEPARATORS, " ");
     for (var j = 0; j < EN_RUDE.length; j++) {
-      if (new RegExp("(^|[^a-z])" + EN_RUDE[j] + "([^a-z]|$)").test(spaced)) return EN_RUDE[j];
+      if (new RegExp("(^|[^a-z])" + EN_RUDE[j] + "(?:s|es|ed|ing|ting|er|ers|y)?([^a-z]|$)").test(spaced)) return EN_RUDE[j];
     }
     return "";
   }

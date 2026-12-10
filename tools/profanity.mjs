@@ -43,7 +43,8 @@ export function findProfanity(raw) {
 
   const spaced = text.replace(SEPARATORS, ' ');
   for (const term of EN_TERMS) {
-    if (new RegExp('(^|[^a-z])' + term + '([^a-z]|$)').test(spaced)) return term;
+    // 允许常见词尾：shits / shitted / shitting 都算
+    if (new RegExp('(^|[^a-z])' + term + '(?:s|es|ed|ing|ting|er|ers|y)?([^a-z]|$)').test(spaced)) return term;
   }
 
   return '';

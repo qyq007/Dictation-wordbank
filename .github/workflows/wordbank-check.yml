@@ -53,6 +53,9 @@ jobs:
 
       - name: 评论结果
         if: always()
+        # fork 来的 PR 里 GITHUB_TOKEN 是只读的，评论会失败；
+        # 这时不能把整个检查带红，否则自动审批永远等不到 success
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}

@@ -2,7 +2,7 @@
   "schema": "iccce-dictation-source/1",
   "name": "ICC-CE 官方词库",
   "description": "语文 / 英语听写词库，按教材单元整理；由 wordbanks/ 目录自动生成，请勿手改。",
-  "updated": "2026-12-10T13:16:54Z",
+  "updated": "2026-12-10T14:04:04Z",
   "books": [
     {
       "id": "人教版/八年级/unit1",
@@ -25,13 +25,13 @@
       "url": "wordbanks/english/人教版/八年级/unit2.json"
     },
     {
-      "id": "人教版/九年级/九年级上册 Unit 7",
+      "id": "人教版/九年级/九年级上册 Unit 7 A&B单词",
       "name": "九年级上册 Unit 7",
       "subject": "english",
       "language": "en-US",
       "group": "人教版/九年级",
       "count": 55,
-      "url": "wordbanks/english/人教版/九年级/九年级上册 Unit 7.json"
+      "url": "wordbanks/english/人教版/九年级/九年级上册 Unit 7 A&B单词.json"
     },
     {
       "id": "外研版/八年级/unit1",

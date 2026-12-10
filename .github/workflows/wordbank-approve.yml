@@ -4,8 +4,9 @@ name: 词库 PR 自动审批
 # 而 PR 事件本身（第一段）保持只读。
 #
 # 自动批准的条件（全部满足）：
-#   1. 检查工作流结论是 success；
-#   2. PR 改动的文件全部在 wordbanks/ 下；
+#   1. 检查工作流结论是 success（文件名规则已经很宽松：中文、空格、括号都收，
+#      只挡网址里用不了的符号和不雅词）；
+#   2. PR 改动的文件全部在 wordbanks/ 下（根目录自动生成的 index.json 不计）；
 #   3. PR 的最新提交仍是这次检查的那个提交（期间有新提交就放弃，等下一轮）。
 #
 # 仓库变量（Settings → Secrets and variables → Actions → Variables）：
@@ -72,12 +73,13 @@ jobs:
           fi
 
           # ── 条件 2：只改动了 wordbanks/ ───────────────────────
+          # index.json 是仓库自己生成的，贡献者顺手带上不算越界
           files=$(gh api "repos/$REPO/pulls/$pr/files?per_page=100" --paginate --jq '.[].filename')
           if [ -z "$files" ]; then
             needs_human "这个 PR 没有文件改动。"
           fi
 
-          outside=$(echo "$files" | grep -v '^wordbanks/' || true)
+          outside=$(echo "$files" | grep -v '^wordbanks/' | grep -v '^index.json$' || true)
           if [ -n "$outside" ]; then
             body=$(printf '这个 PR 还改动了词库以外的文件，需要人工审核：\n\n%s\n\n只改 `wordbanks/` 下文件的 PR 才会自动合并。' \
               "$(echo "$outside" | sed 's/^/- /')")
@@ -114,6 +116,15 @@ jobs:
 
           if gh pr merge "$pr" --squash --body "" >/dev/null 2>&1; then
             echo "已合并 PR #$pr，索引会在 main 上自动重建。"
+
+            # 同仓库分支顺手删掉；fork 的分支动不了，失败就算
+            head_ref=$(gh api "repos/$REPO/pulls/$pr" --jq '.head.ref' 2>/dev/null || true)
+            head_repo=$(gh api "repos/$REPO/pulls/$pr" --jq '.head.repo.full_name' 2>/dev/null || true)
+            if [ -n "$head_ref" ] && [ "$head_repo" = "$REPO" ]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$head_ref" >/dev/null 2>&1 \
+                && echo "已删除分支 $head_ref。" \
+                || echo "分支 $head_ref 没删成（可能受保护），不影响合并。"
+            fi
           else
             comment "已批准，但自动合并失败（可能有冲突或分支保护限制），请维护者手动合并。"
             echo "自动合并失败，已留言提示。"

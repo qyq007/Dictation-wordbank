@@ -15,7 +15,7 @@ on:
     branches: [main]
     paths:
       - "wordbanks/**"
-      - "tools/build-wordbank-index.mjs"
+      - "tools/**"
       - "index.html"
       - ".github/workflows/wordbank-release.yml"
   workflow_dispatch:
@@ -81,10 +81,9 @@ jobs:
           # 打成 wordbank/ 一层目录，解压后直接把整个文件夹拖进 htdocs 就行，
           # 不会覆盖站点根目录的 index.html（那个是博客首页）
           node tools/build-wordbank-index.mjs --mirror dist/wordbank
-          cd dist
-          zip -qr dictation-wordbank-mirror.zip wordbank
-          echo "镜像包内容："
-          unzip -l dictation-wordbank-mirror.zip
+          # 用 python 的 zipfile 而不是 zip(1)：中文文件名会带上 UTF-8 标志，
+          # Windows 自带解压才不会显示成乱码
+          python3 tools/pack-mirror.py dist/wordbank dist/dictation-wordbank-mirror.zip
 
       - name: 发布到滚动 Release
         env:

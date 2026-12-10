@@ -8,7 +8,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - "wordbanks/**"
-      - "tools/build-wordbank-index.mjs"
+      - "tools/**"
       - ".github/workflows/wordbank-check.yml"
 
 permissions:
@@ -66,7 +66,7 @@ jobs:
             tail_line="检查通过。如果这个 PR 只改动了 \`wordbanks/\` 下的文件，机器人会自动批准并合并，随后重建索引；否则需要维护者看一眼。"
           else
             title="❌ 词库检查未通过"
-            tail_line="按上面的提示改好后，往这个 PR 再推一次提交即可自动重跑。格式说明见 [词库格式.md](../blob/main/词库格式.md)。"
+            tail_line="按上面的提示改好后，往这个 PR 再推一次提交即可自动重跑。文件名随意（中文、空格、括号都行），只有网址里用不了的符号和不雅词会被挡；格式说明见 [词库格式.md](../blob/main/词库格式.md)。"
           fi
 
           {

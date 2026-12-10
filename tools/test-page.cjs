@@ -126,7 +126,13 @@ function errs(pathName, payload) {
 }
 const good = { name: "测试", subject: "english", items: [{ text: "apple" }] };
 
-check("文件名大写报错", true, errs("Bad-Name.json", good).errors.some((e) => e.includes("不规范")));
+check("中文文件名可用", true, !!errs("人教版/八年级/第八单元 听写（上册）.json", good).book);
+check("名字带 # 报错", true, errs("bad#name.json", good).errors.some((e) => e.includes("网址里用不了")));
+check("名字带脏话报错", true, errs("傻逼合集.json", good).errors.some((e) => e.includes("不合适的词")));
+check("目录名带脏话报错", true,
+  errs("english/傻逼/unit1.json", good).errors.some((e) => e.includes("目录名")));
+check("文件名以点开头报错", true, errs(".hidden.json", good).errors.some((e) => e.includes("不要以点开头")));
+check("Windows 保留名报错", true, errs("CON.json", good).errors.some((e) => e.includes("保留名")));
 check("缺 subject 报错", true, errs("a.json", { name: "x", items: [{ text: "a" }] }).errors.some((e) => e.includes("缺少 subject")));
 check("subject 别名归一到 english", "english", errs("a.json", { name: "x", subject: "英语", items: [{ text: "a" }] }).book.subject);
 check("缺 name 报错", true, errs("a.json", { subject: "english", items: [{ text: "a" }] }).errors.some((e) => e.includes("缺少 name")));
@@ -180,7 +186,7 @@ gen.addFiles(fakeFiles);
 
 const rendered = JSON.parse(store["indexJson"].textContent);
 check("渲染出 " + produced.length + " 个词库", produced.length, rendered.books.length);
-check("渲染顺序：英语在前、目录内按名字", ["人教版/八年级/unit1", "人教版/八年级/unit2", "外研版/八年级/unit1", "人教版/七年级/unit1"],
+check("渲染顺序：英语在前、目录内按名字", ["人教版/八年级/unit1", "人教版/八年级/unit2", "人教版/九年级/九年级上册 Unit 7", "外研版/八年级/unit1", "人教版/七年级/unit1"],
   rendered.books.map((b) => b.id));
 check("文件表 " + names.length + " 行", names.length, store["fileRows"].children.length);
 check("清单 " + names.length + " 行", names.length, store["bookRows"].children.length);
@@ -188,7 +194,7 @@ check("统计里有总数", true, store["indexStat"].innerHTML.indexOf("<b>" + n
 check("渲染结果和脚本一致", index.books, rendered.books);
 
 gen.addFiles([{
-  path: "wordbanks/Bad.json",
+  path: "wordbanks/bad#.json",
   file: {
     name: "Bad.json",
     size: 40,

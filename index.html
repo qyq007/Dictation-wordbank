@@ -408,7 +408,7 @@
             <input type="file" id="pickDir" webkitdirectory directory multiple hidden>
           </div>
           <p class="hint">
-            文件名就是词库 Id（小写字母、数字、<code>.</code> <code>_</code> <code>-</code>）；
+            文件名就是词库 Id，中文、空格、括号都能用（只挡网址里用不了的符号和不雅词）；
             <code>subject</code>、<code>name</code> 必填，<code>items</code> 不能为空。
             规则与 <code>tools/build-wordbank-index.mjs --check</code> 完全一致。
           </p>
@@ -907,6 +907,74 @@
     }
   }
 
+  // ── 名字校验（宽松版，与 tools/profanity.mjs 保持一致）──────
+  var CN_RUDE = [
+    "傻逼", "傻b", "傻批", "煞笔", "沙比", "二逼", "二b",
+    "妈逼", "妈b", "你妈的", "你妈逼", "他妈的", "尼玛", "草泥马",
+    "操你", "草你", "日你妈", "狗日", "狗娘养", "干死", "操死", "死全家",
+    "贱人", "贱货", "婊子", "杂种", "畜生", "王八蛋", "混蛋", "卧槽",
+    "智障", "脑残", "白痴", "神经病", "屁眼", "屎"
+  ];
+  var EN_RUDE = [
+    "fuck", "fucking", "fucked", "fucker", "motherfucker",
+    "shit", "shitty", "bullshit", "bitch", "bastard",
+    "asshole", "arsehole", "dickhead", "cunt", "whore", "slut",
+    "nigger", "nigga", "faggot", "retard"
+  ];
+  var SEPARATORS = /[\s._\-·•*]+/g;
+
+  function findProfanity(raw) {
+    var text = String(raw == null ? "" : raw).toLowerCase();
+    if (!text) return "";
+
+    var squeezed = text.replace(SEPARATORS, "");
+    for (var i = 0; i < CN_RUDE.length; i++) {
+      if (squeezed.indexOf(CN_RUDE[i]) >= 0) return CN_RUDE[i];
+    }
+
+    var spaced = text.replace(SEPARATORS, " ");
+    for (var j = 0; j < EN_RUDE.length; j++) {
+      if (new RegExp("(^|[^a-z])" + EN_RUDE[j] + "([^a-z]|$)").test(spaced)) return EN_RUDE[j];
+    }
+    return "";
+  }
+
+  var BAD_NAME_CHARS = /[\\/:*?"<>|#%\u0000-\u001f\u007f]/;
+  var WINDOWS_RESERVED = {
+    CON: 1, PRN: 1, AUX: 1, NUL: 1,
+    COM1: 1, COM2: 1, COM3: 1, COM4: 1, COM5: 1, COM6: 1, COM7: 1, COM8: 1, COM9: 1,
+    LPT1: 1, LPT2: 1, LPT3: 1, LPT4: 1, LPT5: 1, LPT6: 1, LPT7: 1, LPT8: 1, LPT9: 1
+  };
+  var MAX_STEM_LENGTH = 80;
+
+  function stemIssue(stem) {
+    var name = String(stem == null ? "" : stem);
+    if (!name.trim()) return "文件名是空的，写个名字，例如 八年级上 Unit 1";
+    if (name.length > MAX_STEM_LENGTH) return "文件名太长（超过 " + MAX_STEM_LENGTH + " 个字符），短一点更好找";
+    if (name !== name.trim()) return "文件名首尾不要留空格";
+    if (/^\.|\.$/.test(name)) return "文件名不要以点开头或结尾";
+    if (BAD_NAME_CHARS.test(name)) {
+      return "文件名里的「" + name.match(BAD_NAME_CHARS)[0] + "」在网址里用不了，换成别的字符（空格、中文、括号、短横线都可以）";
+    }
+    if (WINDOWS_RESERVED[name.toUpperCase()]) return "文件名「" + name + "」是 Windows 的保留名，换一个";
+    var rude = findProfanity(name);
+    if (rude) return "文件名里有不合适的词（" + rude + "），换一个";
+    return "";
+  }
+
+  function folderIssue(part) {
+    var name = String(part == null ? "" : part);
+    if (!name.trim()) return "目录名不能为空";
+    if (name.length > MAX_STEM_LENGTH) return "目录名「" + name + "」太长，短一点更好找";
+    if (/^\.|\.$/.test(name)) return "目录名「" + name + "」不要以点开头或结尾";
+    if (BAD_NAME_CHARS.test(name)) {
+      return "目录名「" + name + "」里的「" + name.match(BAD_NAME_CHARS)[0] + "」在网址里用不了，换成别的字符";
+    }
+    var rude = findProfanity(name);
+    if (rude) return "目录名「" + name + "」里有不合适的词（" + rude + "），换一个";
+    return "";
+  }
+
   /** 校验一个词库文件，返回 { book, errors, warnings } */
   function validateBook(path, text, bytes) {
     var errors = [];
@@ -916,9 +984,15 @@
 
     var push = function (list, message) { list.push(rel + "：" + message); };
 
-    if (!/^[a-z0-9][a-z0-9._-]*$/.test(stem)) {
-      push(errors, "文件名「" + stem + "」不规范，请用小写字母、数字、点、下划线或短横线，例如 en-8a-unit1.json");
+    var nameProblem = stemIssue(stem);
+    if (nameProblem) push(errors, nameProblem);
+
+    var dirs = rel.split("/").slice(1, -1);
+    for (var d = 0; d < dirs.length; d++) {
+      var dirProblem = folderIssue(dirs[d]);
+      if (dirProblem) push(errors, dirProblem);
     }
+
     if (bytes > 512 * 1024) {
       push(errors, "文件超过 512 KB，请拆成多个词库");
     }
@@ -950,7 +1024,14 @@
     if (String(declaredGroup).trim()) {
       var normalized = normalizeGroup(declaredGroup);
       if (normalized.error) push(errors, normalized.error);
-      else group = normalized.group;
+      else {
+        group = normalized.group;
+        var groupParts = group.split("/");
+        for (var g = 0; g < groupParts.length; g++) {
+          var rudeGroup = findProfanity(groupParts[g]);
+          if (rudeGroup) { push(errors, "group 里有不合适的词（" + rudeGroup + "），换一个"); break; }
+        }
+      }
     }
 
     // id 带上目录：不同版本/年级下都叫 unit1.json 也不会撞车
@@ -963,6 +1044,10 @@
     var name = typeof data.name === "string" ? data.name.trim() : "";
     if (!name) push(errors, "缺少 name（词库名称）");
     else if (name.length > 60) push(errors, "name 超过 60 个字");
+    else {
+      var rudeName = findProfanity(name);
+      if (rudeName) push(errors, "name 里有不合适的词（" + rudeName + "），换一个");
+    }
 
     if (!data.subject) push(errors, "缺少 subject，请写 english 或 chinese");
     else if (!subject) push(errors, "subject「" + data.subject + "」不认识，只能是 english 或 chinese");
@@ -980,6 +1065,10 @@
 
     var description = typeof data.description === "string" ? data.description.trim() : "";
     if (description.length > 120) push(warnings, "description 超过 120 个字，面板里会显示不下");
+    else {
+      var rudeDesc = findProfanity(description);
+      if (rudeDesc) push(errors, "description 里有不合适的词（" + rudeDesc + "），换一个");
+    }
 
     var items = data.items;
     if (!Array.isArray(items) || items.length === 0) {

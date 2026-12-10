@@ -28,6 +28,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, copyFile
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { findProfanity } from './profanity.mjs';
+
 const SCHEMA_SOURCE = 'iccce-dictation-source/1';
 const BOOKS_DIR = 'wordbanks';
 const PAGE_FILE = 'index.html';
@@ -134,6 +136,60 @@ function normalizeGroup(value) {
   return { group: parts.join('/'), error: '' };
 }
 
+// ── 名字校验（宽松版）────────────────────────────────────────
+// 中文、日文、空格、括号都可以；只挡三类真心用不了的东西：
+//   1. 在网址 / Windows 文件名里会出错的符号；
+//   2. 首尾的空格和点（Windows 会把它们悄悄吃掉）；
+//   3. 明显的不雅词。
+const BAD_NAME_CHARS = /[\\/:*?"<>|#%\u0000-\u001f\u007f]/;
+const WINDOWS_RESERVED = new Set([
+  'CON', 'PRN', 'AUX', 'NUL',
+  'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9',
+  'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9'
+]);
+const MAX_STEM_LENGTH = 80;
+
+/** 校验文件名（不含 .json），返回错误说明或空串 */
+function stemIssue(stem) {
+  const name = String(stem == null ? '' : stem);
+
+  if (!name.trim()) return '文件名是空的，写个名字，例如 八年级上 Unit 1';
+  if (name.length > MAX_STEM_LENGTH) return '文件名太长（超过 ' + MAX_STEM_LENGTH + ' 个字符），短一点更好找';
+  if (name !== name.trim()) return '文件名首尾不要留空格';
+  if (/^\.|\.$/.test(name)) return '文件名不要以点开头或结尾';
+
+  if (BAD_NAME_CHARS.test(name)) {
+    const bad = name.match(BAD_NAME_CHARS)[0];
+    return '文件名里的「' + bad + '」在网址里用不了，换成别的字符（空格、中文、括号、短横线都可以）';
+  }
+  if (WINDOWS_RESERVED.has(name.toUpperCase())) {
+    return '文件名「' + name + '」是 Windows 的保留名，换一个';
+  }
+
+  const rude = findProfanity(name);
+  if (rude) return '文件名里有不合适的词（' + rude + '），换一个';
+
+  return '';
+}
+
+/** 目录名同样宽松，只挡网址非法符号和不雅词 */
+function folderIssue(part) {
+  const name = String(part == null ? '' : part);
+
+  if (!name.trim()) return '目录名不能为空';
+  if (name.length > MAX_STEM_LENGTH) return '目录名「' + name + '」太长，短一点更好找';
+  if (/^\.|\.$/.test(name)) return '目录名「' + name + '」不要以点开头或结尾';
+  if (BAD_NAME_CHARS.test(name)) {
+    const bad = name.match(BAD_NAME_CHARS)[0];
+    return '目录名「' + name + '」里的「' + bad + '」在网址里用不了，换成别的字符';
+  }
+
+  const rude = findProfanity(name);
+  if (rude) return '目录名「' + name + '」里有不合适的词（' + rude + '），换一个';
+
+  return '';
+}
+
 /**
  * 词库在 wordbanks/ 下的目录层级，例如 wordbanks/english/人教版/八年级/unit1.json → 人教版/八年级。
  * 第一层如果就是学科（english / chinese / 英语 / 语文），只是仓库里用来分类的，不算进显示层级。
@@ -153,8 +209,12 @@ function validateBook(filePath, root, text) {
 
   const push = (list, message) => list.push(rel + '：' + message);
 
-  if (!/^[a-z0-9][a-z0-9._-]*$/.test(stem)) {
-    push(errors, '文件名「' + stem + '」不规范，请用小写字母、数字、点、下划线或短横线，例如 en-8a-unit1.json');
+  const nameProblem = stemIssue(stem);
+  if (nameProblem) push(errors, nameProblem);
+
+  for (const part of rel.split('/').slice(1, -1)) {
+    const problem = folderIssue(part);
+    if (problem) push(errors, problem);
   }
 
   if (Buffer.byteLength(text, 'utf8') > 512 * 1024) {
@@ -189,6 +249,10 @@ function validateBook(filePath, root, text) {
   const name = typeof data.name === 'string' ? data.name.trim() : '';
   if (!name) push(errors, '缺少 name（词库名称）');
   else if (name.length > 60) push(errors, 'name 超过 60 个字');
+  else {
+    const rude = findProfanity(name);
+    if (rude) push(errors, 'name 里有不合适的词（' + rude + '），换一个');
+  }
 
   const subject = normalizeSubject(data.subject);
   if (!data.subject) push(errors, '缺少 subject，请写 english 或 chinese');
@@ -207,6 +271,10 @@ function validateBook(filePath, root, text) {
 
   const description = typeof data.description === 'string' ? data.description.trim() : '';
   if (description.length > 120) push(warnings, 'description 超过 120 个字，面板里会显示不下');
+  else {
+    const rude = findProfanity(description);
+    if (rude) push(errors, 'description 里有不合适的词（' + rude + '），换一个');
+  }
 
   // 目录层级就是索引里的 group；词库 json 里写 group / folder 可以覆盖显示层级
   let group = folder;
@@ -215,7 +283,13 @@ function validateBook(filePath, root, text) {
   if (declaredGroup.trim()) {
     const normalized = normalizeGroup(declaredGroup);
     if (normalized.error) push(errors, normalized.error);
-    else group = normalized.group;
+    else {
+      group = normalized.group;
+      for (const part of group.split('/')) {
+        const rude = findProfanity(part);
+        if (rude) { push(errors, 'group 里有不合适的词（' + rude + '），换一个'); break; }
+      }
+    }
   }
 
   // 词条

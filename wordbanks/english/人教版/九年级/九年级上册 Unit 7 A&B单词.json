@@ -4,9 +4,9 @@
   "subject": "english",
   "language": "en-US",
   "settings": {
-    "promptMode": "text",
-    "displayMode": "text",
-    "repeatCount": 1,
+    "promptMode": "translation",
+    "displayMode": "translation",
+    "repeatCount": 2,
     "intervalSeconds": 5,
     "rate": 0,
     "randomOrder": true,
